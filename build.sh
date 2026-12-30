@@ -9,7 +9,7 @@ SDK=${ANDROID_HOME:-/workspace/build-env/sdk}
 BT="$SDK/build-tools/34.0.0"
 ANDROID_JAR="$SDK/platforms/android-34/android.jar"
 OUT=build
-APK="DK-Moa-v1.0.0.apk"
+APK="DK-Moa-v1.0.1.apk"
 
 rm -rf "$OUT"
 mkdir -p "$OUT/res" "$OUT/gen" "$OUT/classes" "$OUT/dex" "$OUT/apk"
@@ -25,8 +25,8 @@ echo "[2/8] 리소스 링크"
   --java "$OUT/gen" \
   --min-sdk-version 28 \
   --target-sdk-version 34 \
-  --version-code 1 \
-  --version-name 1.0.0 \
+  --version-code 2 \
+  --version-name 1.0.1 \
   "$OUT/res/res.zip"
 
 echo "[3/8] javac"

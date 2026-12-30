@@ -87,6 +87,32 @@ public class ShareParser {
         return s;
     }
 
+    /**
+     * 원본에서 추출할 때 쓰는 URL. 스레드·인스타·X는 추적 쿼리(?xmt=, ?igsh=, ?s= 등)를 떼어도
+     * 같은 글이 열리므로 경로만 남김(스레드의 경우 ?xmt 등이 페이지를 다르게 보여 주는 문제 방지).
+     */
+    public static String cleanFetchUrl(String url) {
+        if (url == null) return "";
+        String raw = url.trim();
+        if (raw.isEmpty()) return "";
+        if (!raw.contains("://")) raw = "https://" + raw;
+        String p = Platform.detect(raw);
+        if (Platform.THREADS.equals(p) || Platform.INSTAGRAM.equals(p) || Platform.X.equals(p)) {
+            try {
+                Uri u = Uri.parse(raw);
+                String host = u.getHost();
+                if (host == null || host.isEmpty()) return raw;
+                List<String> segs = u.getPathSegments();
+                String path = joinPath(segs);
+                if (path.isEmpty()) return raw;
+                return "https://" + host + path;
+            } catch (Exception e) {
+                return raw;
+            }
+        }
+        return raw;
+    }
+
     public static String normalizeUrl(String url) {
         if (url == null) return "";
         String raw = url.trim();

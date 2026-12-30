@@ -64,7 +64,7 @@ public class Backup {
         w.setIndent("  ");
         w.beginObject();
         w.name("app").value("DK moa");
-        w.name("format").value(2);
+        w.name("format").value(3);
         w.name("exportedAt").value(System.currentTimeMillis());
 
         w.name("folders");
@@ -92,6 +92,8 @@ public class Backup {
             w.name("handle").value(s.handle);
             w.name("title").value(s.title);
             w.name("body").value(s.body);
+            w.name("translatedBody").value(s.translatedBody == null ? "" : s.translatedBody);
+            w.name("showTranslated").value(s.showTranslated);
             w.name("memo").value(s.memo);
             w.name("tags").beginArray();
             for (String t : s.tagList()) w.value(t);
@@ -279,6 +281,8 @@ public class Backup {
             else if ("handle".equals(n)) s.handle = nextString(r);
             else if ("title".equals(n)) s.title = nextString(r);
             else if ("body".equals(n)) s.body = nextString(r);
+            else if ("translatedBody".equals(n)) s.translatedBody = nextString(r);
+            else if ("showTranslated".equals(n)) s.showTranslated = nextBool(r, false);
             else if ("memo".equals(n)) s.memo = nextString(r);
             else if ("savedAt".equals(n)) s.savedAt = nextLong(r, System.currentTimeMillis());
             else if ("postedAt".equals(n)) s.postedAt = nextLong(r, 0);

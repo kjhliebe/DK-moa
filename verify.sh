@@ -6,7 +6,7 @@ export JAVA_HOME=${JAVA_HOME:-/workspace/build-env/amazon-corretto-17.0.21.1.2-l
 export PATH="$JAVA_HOME/bin:$PATH"
 SDK=${ANDROID_HOME:-/workspace/build-env/sdk}
 BT="$SDK/build-tools/34.0.0"
-APK=${1:-/workspace/downloads/DK-Moa-v1.0.0.apk}
+APK=${1:-/workspace/downloads/DK-Moa-v1.0.1.apk}
 
 echo "== 파일 =="
 ls -lh "$APK"

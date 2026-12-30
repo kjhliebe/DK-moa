@@ -95,6 +95,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         Ui.applyBars(this);
         db = Db.get(this);
+        WebFallback.attachActivity(this);
         screenW = getResources().getDisplayMetrics().widthPixels;
 
         root = new LinearLayout(this);
@@ -125,7 +126,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        WebFallback.attachActivity(this);
         reloadData();
+    }
+
+    @Override
+    protected void onDestroy() {
+        WebFallback.detachActivity(this);
+        super.onDestroy();
     }
 
     // ============================================================ 레이아웃 구성
@@ -521,7 +529,8 @@ public class MainActivity extends Activity {
         }
         if (!currentQuery.isEmpty()) {
             String q = currentQuery.toLowerCase(Locale.ROOT);
-            if (!contains(s.title, q) && !contains(s.body, q) && !contains(s.memo, q)
+            if (!contains(s.title, q) && !contains(s.body, q) && !contains(s.translatedBody, q)
+                    && !contains(s.memo, q)
                     && !contains(s.url, q) && !contains(s.author, q) && !contains(s.handle, q)
                     && !contains(s.tags, q) && !contains(s.sharedText, q)) {
                 return false;
@@ -1003,7 +1012,7 @@ public class MainActivity extends Activity {
             addedBody = true;
         }
         if (!s.body.isEmpty()) {
-            final TextView bodyTv = Ui.tv(this, s.body, 15f, Ui.col(this, R.color.text), false);
+            final TextView bodyTv = Ui.tv(this, "", 15f, Ui.col(this, R.color.text), false);
             bodyTv.setLineSpacing(Ui.dp(this, 4), 1f);
             if (hasTitle) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -1014,29 +1023,91 @@ public class MainActivity extends Activity {
                 bodyBox.addView(bodyTv);
             }
             addedBody = true;
-            if (isLongText(s.body)) {
-                bodyTv.setMaxLines(6);
-                bodyTv.setEllipsize(TextUtils.TruncateAt.END);
-                final boolean[] expanded = {false};
-                final TextView moreTv = Ui.tv(this, "더 보기", 13.5f, Ui.col(this, R.color.accent), true);
-                moreTv.setPadding(0, Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 2));
-                moreTv.setBackground(Ui.pressedBg(this, Ui.rounded(0, Ui.dp(this, 6))));
-                moreTv.setOnClickListener(new View.OnClickListener() {
+
+            final boolean[] expanded = {false};
+            final TextView moreTv = Ui.tv(this, "더 보기", 13.5f, Ui.col(this, R.color.accent), true);
+            moreTv.setPadding(0, Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 2));
+            moreTv.setBackground(Ui.pressedBg(this, Ui.rounded(0, Ui.dp(this, 6))));
+            final Runnable[] applyRef = new Runnable[1];
+            final Runnable applyBody = new Runnable() {
+                @Override public void run() {
+                    boolean showTr = s.showTranslated && s.translatedBody != null && !s.translatedBody.isEmpty();
+                    String text = showTr ? s.translatedBody : s.body;
+                    bodyTv.setText(text);
+                    boolean longText = isLongText(text);
+                    moreTv.setVisibility(longText ? View.VISIBLE : View.GONE);
+                    if (longText && !expanded[0]) {
+                        bodyTv.setMaxLines(6);
+                        bodyTv.setEllipsize(TextUtils.TruncateAt.END);
+                        moreTv.setText("더 보기");
+                    } else {
+                        bodyTv.setMaxLines(Integer.MAX_VALUE);
+                        bodyTv.setEllipsize(null);
+                        if (longText) moreTv.setText("접기");
+                    }
+                }
+            };
+            applyRef[0] = applyBody;
+            moreTv.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    expanded[0] = !expanded[0];
+                    applyRef[0].run();
+                }
+            });
+            applyBody.run();
+            bodyBox.addView(moreTv);
+
+            // 한글 번역 토글: 번역이 있으면 원문/번역 전환, 없으면 '한글 번역' 버튼
+            final TextView trBtn = Ui.tv(this, "", 12.5f, Ui.col(this, R.color.accent), true);
+            trBtn.setPadding(0, Ui.dp(this, 5), Ui.dp(this, 8), Ui.dp(this, 2));
+            trBtn.setBackground(Ui.pressedBg(this, Ui.rounded(0, Ui.dp(this, 6))));
+            if (s.translatedBody != null && !s.translatedBody.isEmpty()) {
+                trBtn.setText(s.showTranslated ? "원문 보기" : "번역 보기");
+                trBtn.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
-                        expanded[0] = !expanded[0];
-                        if (expanded[0]) {
-                            bodyTv.setMaxLines(Integer.MAX_VALUE);
-                            bodyTv.setEllipsize(null);
-                            moreTv.setText("접기");
-                        } else {
-                            bodyTv.setMaxLines(6);
-                            bodyTv.setEllipsize(TextUtils.TruncateAt.END);
-                            moreTv.setText("더 보기");
-                        }
+                        s.showTranslated = !s.showTranslated;
+                        db.updateShowTranslated(s.id, s.showTranslated);
+                        trBtn.setText(s.showTranslated ? "원문 보기" : "번역 보기");
+                        expanded[0] = false;
+                        applyRef[0].run();
                     }
                 });
-                bodyBox.addView(moreTv);
+            } else if (Translator.needsTranslation(s.body)) {
+                trBtn.setText("한글 번역");
+                trBtn.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (trBtn.getTag() != null) return;
+                        trBtn.setTag("busy");
+                        trBtn.setText("번역 중…");
+                        final String src = s.body;
+                        Bg.IO.execute(new Runnable() {
+                            @Override public void run() {
+                                final String tr = Translator.translateToKorean(src);
+                                Bg.ui(new Runnable() {
+                                    @Override public void run() {
+                                        if (isFinishing() || isDestroyed()) return;
+                                        trBtn.setTag(null);
+                                        if (tr != null && !tr.trim().isEmpty() && !tr.trim().equals(src.trim())) {
+                                            s.translatedBody = tr.trim();
+                                            s.showTranslated = true;
+                                            db.updateTranslation(s.id, s.translatedBody, true);
+                                            trBtn.setText("원문 보기");
+                                            expanded[0] = false;
+                                            applyRef[0].run();
+                                        } else {
+                                            trBtn.setText("한글 번역");
+                                            Toast.makeText(MainActivity.this, "번역하지 못했어요", Toast.LENGTH_SHORT).show();
+                                        }
+                                    }
+                                });
+                            }
+                        });
+                    }
+                });
+            } else {
+                trBtn.setVisibility(View.GONE);
             }
+            bodyBox.addView(trBtn);
         } else if (hasTitle) {
             // 제목만 표시
         }
@@ -1244,6 +1315,10 @@ public class MainActivity extends Activity {
                     new View.OnClickListener() {
                         @Override public void onClick(View v) { copyUrl(s); }
                     }));
+            actions.addView(Ui.iconButton(this, R.drawable.ic_refresh, Ui.col(this, R.color.text_dim), "다시 불러오기",
+                    new View.OnClickListener() {
+                        @Override public void onClick(View v) { reExtractScrap(s); }
+                    }));
         }
         actions.addView(Ui.iconButton(this, R.drawable.ic_share, Ui.col(this, R.color.text_dim), "다시 공유",
                 new View.OnClickListener() {
@@ -1315,13 +1390,15 @@ public class MainActivity extends Activity {
         PopupMenu popup = new PopupMenu(this, anchor);
         if (!s.url.isEmpty()) popup.getMenu().add(0, 1, 1, "원문 열기");
         if (!s.url.isEmpty()) popup.getMenu().add(0, 2, 2, "URL 복사");
-        popup.getMenu().add(0, 3, 3, "메모 · 태그 편집");
-        popup.getMenu().add(0, 4, 4, "삭제");
+        if (!s.url.isEmpty()) popup.getMenu().add(0, 5, 3, "다시 불러오기");
+        popup.getMenu().add(0, 3, 4, "메모 · 태그 편집");
+        popup.getMenu().add(0, 4, 5, "삭제");
         popup.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override public boolean onMenuItemClick(android.view.MenuItem item) {
                 switch (item.getItemId()) {
                     case 1: openWebView(s); return true;
                     case 2: copyUrl(s); return true;
+                    case 5: reExtractScrap(s); return true;
                     case 3: showEditDialog(s); return true;
                     case 4: confirmDelete(s); return true;
                 }
@@ -1329,6 +1406,23 @@ public class MainActivity extends Activity {
             }
         });
         popup.show();
+    }
+
+    /** 원본 URL에서 본문·사진·번역을 다시 가져온다(기존 v1.0.0에 빈 제목·썸네일로 저장된 글 보정용). */
+    private void reExtractScrap(final Scrap s) {
+        if (s.url == null || s.url.isEmpty()) return;
+        s.status = "loading";
+        try { db.updateStatus(s.id, "loading"); } catch (Exception ignore) {}
+        reloadData();
+        Toast.makeText(this, "원본에서 다시 불러오는 중…", Toast.LENGTH_SHORT).show();
+        final Context app = getApplicationContext();
+        Ingest.reExtract(app, s, new Ingest.Callback() {
+            @Override public void onDone(final String note) {
+                if (isFinishing() || isDestroyed()) return;
+                reloadData();
+                Toast.makeText(MainActivity.this, note, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void confirmDelete(final Scrap s) {
@@ -2069,7 +2163,7 @@ public class MainActivity extends Activity {
                 }));
 
         box.addView(Ui.space(this, 12));
-        TextView about = Ui.tv(this, "DK moa 1.0.0 · 모든 데이터는 이 기기에만 저장돼요.",
+        TextView about = Ui.tv(this, "DK moa 1.0.1 · 모든 데이터는 이 기기에만 저장돼요.",
                 12f, Ui.col(this, R.color.text_faint), false);
         box.addView(about);
 

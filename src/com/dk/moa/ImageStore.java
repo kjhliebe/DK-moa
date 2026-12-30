@@ -65,6 +65,31 @@ public class ImageStore {
         }
     }
 
+    /** Bitmap(WebView 프레임 캡처 등)을 로컬 JPG 썸네일로 저장하고 파일명을 반환한다. */
+    public static String saveJpeg(Context c, Bitmap bm, int quality) {
+        if (bm == null || bm.isRecycled()) return null;
+        String name = "img_" + System.currentTimeMillis() + "_" + SEQ.getAndIncrement() + ".jpg";
+        File dst = file(c, name);
+        File tmp = new File(dir(c), name + ".tmp");
+        FileOutputStream fos = null;
+        try {
+            fos = new FileOutputStream(tmp);
+            bm.compress(Bitmap.CompressFormat.JPEG, quality, fos);
+            fos.flush();
+            fos.close();
+            fos = null;
+            if (!tmp.renameTo(dst)) {
+                tmp.delete();
+                return null;
+            }
+            return name;
+        } catch (Exception e) {
+            try { if (fos != null) fos.close(); } catch (Exception ignore) {}
+            tmp.delete();
+            return null;
+        }
+    }
+
     public static byte[] readLimited(InputStream in, int maxBytes) throws IOException {
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         byte[] buf = new byte[16384];

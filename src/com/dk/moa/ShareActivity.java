@@ -44,6 +44,7 @@ public class ShareActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         db = Db.get(this);
+        WebFallback.attachActivity(this);
         getWindow().setStatusBarColor(Ui.col(this, R.color.scrim));
         getWindow().setNavigationBarColor(Ui.col(this, R.color.scrim));
         View dv = getWindow().getDecorView();
@@ -72,6 +73,18 @@ public class ShareActivity extends Activity {
         setContentView(sv);
 
         handleIntent(getIntent());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        WebFallback.attachActivity(this);
+    }
+
+    @Override
+    protected void onDestroy() {
+        WebFallback.detachActivity(this);
+        super.onDestroy();
     }
 
     private void handleIntent(Intent it) {
@@ -256,6 +269,9 @@ public class ShareActivity extends Activity {
         card.addView(subTv, slp);
 
         String preview = !existing.body.isEmpty() ? existing.body : existing.title;
+        if (existing.showTranslated && existing.translatedBody != null && !existing.translatedBody.isEmpty()) {
+            preview = existing.translatedBody;
+        }
         if (!preview.isEmpty()) {
             TextView pv = Ui.tv(this, preview, 13.5f, Ui.col(this, R.color.text_dim), false);
             pv.setMaxLines(3);
@@ -333,8 +349,10 @@ public class ShareActivity extends Activity {
             lp.topMargin = Ui.dp(this, 12);
             card.addView(tt, lp);
         }
-        if (!s.body.isEmpty()) {
-            TextView bt = Ui.tv(this, s.body, 13.5f, Ui.col(this, R.color.text), false);
+        String previewText = (s.showTranslated && s.translatedBody != null && !s.translatedBody.isEmpty())
+                ? s.translatedBody : s.body;
+        if (!previewText.isEmpty()) {
+            TextView bt = Ui.tv(this, previewText, 13.5f, Ui.col(this, R.color.text), false);
             bt.setMaxLines(3);
             bt.setEllipsize(TextUtils.TruncateAt.END);
             bt.setLineSpacing(Ui.dp(this, 2), 1f);

@@ -13,6 +13,10 @@ public class Http {
             "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 "
                     + "(KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
     public static final String API_UA = "DK-moa/1.0 (Android; personal scrapbook)";
+    /** 메타태그(og:*) 미리보기를 제공하는 크롤러/봇 User-Agent (스레드·인스타 추출용). */
+    public static final String CRAWLER_UA =
+            "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)";
+    public static final String TWITTERBOT_UA = "Twitterbot/1.0";
 
     public static class Resp {
         public int code = 0;
@@ -91,6 +95,11 @@ public class Http {
     }
 
     public static Bytes download(String url, int timeoutMs, int maxBytes) throws IOException {
+        return download(url, PAGE_UA, null, timeoutMs, maxBytes);
+    }
+
+    public static Bytes download(String url, String userAgent, String referer, int timeoutMs, int maxBytes)
+            throws IOException {
         String current = url;
         for (int hop = 0; hop < 6; hop++) {
             HttpURLConnection c = (HttpURLConnection) new URL(current).openConnection();
@@ -99,9 +108,12 @@ public class Http {
                 c.setConnectTimeout(timeoutMs);
                 c.setReadTimeout(timeoutMs);
                 c.setRequestMethod("GET");
-                c.setRequestProperty("User-Agent", PAGE_UA);
+                c.setRequestProperty("User-Agent", userAgent == null ? PAGE_UA : userAgent);
                 c.setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8");
                 c.setRequestProperty("Accept-Encoding", "identity");
+                if (referer != null && !referer.isEmpty()) {
+                    c.setRequestProperty("Referer", referer);
+                }
                 int code = c.getResponseCode();
                 if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                     String loc = c.getHeaderField("Location");

@@ -18,6 +18,8 @@ public class Scrap {
     public String handle = "";
     public String title = "";
     public String body = "";
+    public String translatedBody = ""; // 외국어 본문의 한글 번역 캐시(번역 성공 시에만 채움)
+    public boolean showTranslated = false; // true 면 카드에 번역을 먼저 보여 준다
     public String memo = "";
     public String tags = "";
     public long savedAt = 0;

@@ -16,7 +16,7 @@ import java.util.Set;
 /** 로컬 SQLite 저장소: scraps(글) + bookmark_folders(크롬식 계층형 북마크 폴더). */
 public class Db extends SQLiteOpenHelper {
     private static final String NAME = "moa.db";
-    private static final int VER = 1;
+    private static final int VER = 2;
     private static Db inst;
 
     public static synchronized Db get(Context c) {
@@ -50,7 +50,9 @@ public class Db extends SQLiteOpenHelper {
                 + "source_pkg TEXT NOT NULL DEFAULT '',"
                 + "is_liked INTEGER NOT NULL DEFAULT 0,"
                 + "bookmarked INTEGER NOT NULL DEFAULT 0,"
-                + "folder_id INTEGER"
+                + "folder_id INTEGER,"
+                + "translated_body TEXT NOT NULL DEFAULT '',"
+                + "show_translated INTEGER NOT NULL DEFAULT 0"
                 + ")");
         d.execSQL("CREATE INDEX idx_scraps_saved ON scraps(saved_at DESC)");
         d.execSQL("CREATE INDEX idx_scraps_norm ON scraps(norm_url)");
@@ -65,6 +67,29 @@ public class Db extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        // v1.0.0 -> v1.0.1: 번역 캐시 컴럼을 추가한다. 기존 데이터는 그대로 보존.
+        if (oldVersion < 2) {
+            if (!hasColumn(db, "scraps", "translated_body")) {
+                db.execSQL("ALTER TABLE scraps ADD COLUMN translated_body TEXT NOT NULL DEFAULT ''");
+            }
+            if (!hasColumn(db, "scraps", "show_translated")) {
+                db.execSQL("ALTER TABLE scraps ADD COLUMN show_translated INTEGER NOT NULL DEFAULT 0");
+            }
+        }
+    }
+
+    private static boolean hasColumn(SQLiteDatabase db, String table, String column) {
+        Cursor c = null;
+        try {
+            c = db.rawQuery("PRAGMA table_info(" + table + ")", null);
+            while (c.moveToNext()) {
+                if (column.equalsIgnoreCase(c.getString(1))) return true;
+            }
+        } catch (Exception ignore) {
+        } finally {
+            if (c != null) c.close();
+        }
+        return false;
     }
 
     // ------------------------------------------------------------ scraps
@@ -88,6 +113,8 @@ public class Db extends SQLiteOpenHelper {
         cv.put("source_pkg", nz(s.sourcePkg));
         cv.put("is_liked", s.liked ? 1 : 0);
         cv.put("bookmarked", s.bookmarked ? 1 : 0);
+        cv.put("translated_body", nz(s.translatedBody));
+        cv.put("show_translated", s.showTranslated ? 1 : 0);
         if (s.folderId > 0) cv.put("folder_id", s.folderId);
         else cv.putNull("folder_id");
         return cv;
@@ -120,6 +147,10 @@ public class Db extends SQLiteOpenHelper {
         s.bookmarked = c.getInt(c.getColumnIndexOrThrow("bookmarked")) != 0;
         int fi = c.getColumnIndexOrThrow("folder_id");
         s.folderId = c.isNull(fi) ? 0 : c.getLong(fi);
+        int ti = c.getColumnIndex("translated_body");
+        s.translatedBody = ti >= 0 ? nz(c.getString(ti)) : "";
+        int si = c.getColumnIndex("show_translated");
+        s.showTranslated = si >= 0 && c.getInt(si) != 0;
         return s;
     }
 
@@ -183,6 +214,25 @@ public class Db extends SQLiteOpenHelper {
     public synchronized void updateLiked(long id, boolean liked) {
         ContentValues cv = new ContentValues();
         cv.put("is_liked", liked ? 1 : 0);
+        getWritableDatabase().update("scraps", cv, "_id=?", new String[]{String.valueOf(id)});
+    }
+
+    public synchronized void updateStatus(long id, String status) {
+        ContentValues cv = new ContentValues();
+        cv.put("status", nz(status));
+        getWritableDatabase().update("scraps", cv, "_id=?", new String[]{String.valueOf(id)});
+    }
+
+    public synchronized void updateTranslation(long id, String translated, boolean showTranslated) {
+        ContentValues cv = new ContentValues();
+        cv.put("translated_body", nz(translated));
+        cv.put("show_translated", showTranslated ? 1 : 0);
+        getWritableDatabase().update("scraps", cv, "_id=?", new String[]{String.valueOf(id)});
+    }
+
+    public synchronized void updateShowTranslated(long id, boolean showTranslated) {
+        ContentValues cv = new ContentValues();
+        cv.put("show_translated", showTranslated ? 1 : 0);
         getWritableDatabase().update("scraps", cv, "_id=?", new String[]{String.valueOf(id)});
     }
 

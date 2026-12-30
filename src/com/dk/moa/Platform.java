@@ -28,7 +28,8 @@ public class Platform {
             return X;
         }
         if (host.equals("instagram.com") || host.equals("instagr.am")) return INSTAGRAM;
-        if (host.equals("threads.net") || host.equals("threads.com")) return THREADS;
+        if (host.equals("threads.net") || host.equals("threads.com")
+                || host.endsWith(".threads.net") || host.endsWith(".threads.com")) return THREADS;
         if (host.equals("facebook.com") || host.equals("fb.com") || host.equals("fb.watch")
                 || host.equals("fb.me")) {
             return FACEBOOK;
@@ -101,7 +102,9 @@ public class Platform {
             }
             if (THREADS.equals(p)) {
                 String h = seg.get(0);
+                if ("t".equals(h) || "share".equals(h) || "intent".equals(h) || "login".equals(h)) return "";
                 if (h.startsWith("@")) h = h.substring(1);
+                if (h.isEmpty() || !h.matches("[A-Za-z0-9_.]+")) return "";
                 return h;
             }
             if (INSTAGRAM.equals(p)) {
