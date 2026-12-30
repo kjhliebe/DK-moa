@@ -1814,7 +1814,7 @@ public class MainActivity extends Activity {
         for (final Db.Folder x : kids) {
             if (excluded.contains(x.id)) continue;
             boolean sel = selected[0] == x.id;
-            final LinearLayout row = Ui.folderRow(this, depth + (parentId == 0 ? 1 : 0), x.name, sel, true, false);
+            final LinearLayout row = Ui.folderRow(this, depth + 1, x.name, sel, true, false);
             if (!sel) row.setBackground(Ui.pressedBg(this, new ColorDrawable(0)));
             row.setClickable(true);
             row.setOnClickListener(new View.OnClickListener() {
