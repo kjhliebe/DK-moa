@@ -1,0 +1,25 @@
+# 빌드 산출물
+build/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# 로컬 서명키 / 비밀 정보 (저장소에 절대 포함하지 않음)
+keystore/
+*.jks
+*.keystore
+*.pass
+signing.env
+local.properties
+
+# IDE / OS / 로컬 캐시
+.gradle/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# 임시 파일 / 로그
+*.log
+*.tmp
